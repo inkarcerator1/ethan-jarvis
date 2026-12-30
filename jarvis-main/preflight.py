@@ -39,6 +39,7 @@ from typing import Optional
 
 import claude_env
 import screen
+import tts
 
 log = logging.getLogger("jarvis.preflight")
 
@@ -440,14 +441,18 @@ def _check_screen_recording_sync() -> Check:
 
 
 def _check_fish_api_key_sync() -> Check:
-    """FISH_API_KEY must be set or JARVIS has no voice."""
+    """JARVIS needs a voice: macOS's free `say` (the default), or a Fish key."""
     if os.environ.get("FISH_API_KEY"):
         return Check(name="fish_api_key", status=STATUS_OK, message="FISH_API_KEY is set.")
+    if tts.local_available():
+        return Check(name="fish_api_key", status=STATUS_OK,
+                     message="No Fish Audio key; speaking with macOS's built-in voice (free).")
     return Check(
         name="fish_api_key",
         status=STATUS_FAIL,
-        message="FISH_API_KEY is not set.",
-        remedy="Get a Fish Audio API key from fish.audio and set FISH_API_KEY in .env.",
+        message="No voice: macOS `say` is not available and FISH_API_KEY is not set.",
+        remedy="Run JARVIS on a Mac for the free built-in voice, or set JARVIS_TTS=fish and "
+               "FISH_API_KEY in .env (paid).",
     )
 
 

@@ -457,39 +457,12 @@ _last_greeting_time: float = 0
 
 
 # ---------------------------------------------------------------------------
-# TTS (Fish Audio)
+# TTS: macOS `say` by default (free); Fish Audio only when JARVIS_TTS=fish
 # ---------------------------------------------------------------------------
 
 async def synthesize_speech(text: str) -> Optional[bytes]:
-    """Generate speech audio from text using Fish Audio TTS."""
-    if not FISH_API_KEY:
-        log.warning("FISH_API_KEY not set, skipping TTS")
-        return None
-
-    try:
-        async with httpx.AsyncClient(timeout=15.0) as http:
-            response = await http.post(
-                FISH_API_URL,
-                headers={
-                    "Authorization": f"Bearer {FISH_API_KEY}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "text": text,
-                    "reference_id": FISH_VOICE_ID,
-                    "format": "mp3",
-                },
-            )
-            if response.status_code == 200:
-                _session_tokens["tts_calls"] += 1
-                _append_usage_entry(0, 0, "tts")
-                return response.content
-            else:
-                log.error(f"TTS error: {response.status_code}")
-                return None
-    except Exception as e:
-        log.error(f"TTS error: {e}")
-        return None
+    """One clip for the test endpoint, through the same engine choice as speech."""
+    return await _synth_for_speech(text)
 
 
 # ---------------------------------------------------------------------------
@@ -611,12 +584,19 @@ async def _voice_emit(msg: dict) -> None:
 
 
 async def _synth_for_speech(text: str) -> Optional[bytes]:
-    r = await tts.synthesize_chunk(text, api_key=FISH_API_KEY, voice_id=FISH_VOICE_ID, client=_tts_client)
+    which = tts.engine(FISH_API_KEY)
+    if which == "fish":
+        r = await tts.synthesize_chunk(text, api_key=FISH_API_KEY, voice_id=FISH_VOICE_ID, client=_tts_client)
+    elif which == "local":
+        r = await tts.synthesize_local(text)
+    else:
+        return None
     if r is None:
         return None
-    _session_tokens["tts_calls"] += 1
-    _append_usage_entry(0, 0, "tts")
-    log.debug(f"tts: {len(text)} chars, first byte {r.first_byte_sec:.2f}s, total {r.total_sec:.2f}s")
+    if which == "fish":    # only the paid engine is a usage entry worth counting
+        _session_tokens["tts_calls"] += 1
+        _append_usage_entry(0, 0, "tts")
+    log.debug(f"tts[{which}]: {len(text)} chars, first byte {r.first_byte_sec:.2f}s, total {r.total_sec:.2f}s")
     return r.audio
 
 
@@ -648,10 +628,11 @@ def _fmt_reset(ts) -> str:
 # (the "failed" event) and _handle_utterance (a turn attempted while already
 # failed) so the two auth lines never drift apart -- each keeps its own
 # pre-existing generic line otherwise.
-_AUTH_BRAIN_DOWN_LINE = ("Claude Code's login has expired, sir — run `claude` in a "
-                        "terminal and log in, then restart me.")
+_AUTH_BRAIN_DOWN_LINE = ("Claude Code's login has expired, sir — run jarvis.sh with "
+                        "relogin in a terminal to log in again, and I'll be straight back.")
 _AUTH_REMEDY_LOG_LINE = ("brain: giving up — Claude Code's OAuth login has expired. "
-                         "Remedy: run `claude` in a terminal and log in, then restart JARVIS.")
+                         "Remedy: run `./jarvis.sh --relogin` to log in again (it mints a year-long "
+                         "subscription token).")
 
 # "Say that again" before JARVIS has said anything this session (or after
 # whatever he last said has aged out of history): there is nothing held to
@@ -6878,6 +6859,8 @@ async def api_settings_status():
         "claude_code_installed": claude_installed,
         "server_port": 8340,
         "uptime_seconds": int(time.time() - _session_start),
+        "voice_engine": tts.engine(env_dict.get("FISH_API_KEY", "").strip()
+                                   if env_dict.get("FISH_API_KEY", "") != "your-fish-audio-api-key-here" else ""),
         "env_keys_set": {
             "fish_audio": bool(env_dict.get("FISH_API_KEY", "").strip() and env_dict.get("FISH_API_KEY", "") != "your-fish-audio-api-key-here"),
             "fish_voice_id": bool(env_dict.get("FISH_VOICE_ID", "").strip()),

@@ -391,9 +391,18 @@ def test_fish_api_key_present(monkeypatch):
 
 def test_fish_api_key_absent(monkeypatch):
     monkeypatch.delenv("FISH_API_KEY", raising=False)
+    monkeypatch.setattr(preflight.tts, "local_available", lambda: False)
     check = preflight._check_fish_api_key_sync()
     assert check.status == STATUS_FAIL
     assert check.remedy
+
+
+def test_no_fish_key_is_fine_when_the_free_local_voice_exists(monkeypatch):
+    monkeypatch.delenv("FISH_API_KEY", raising=False)
+    monkeypatch.setattr(preflight.tts, "local_available", lambda: True)
+    check = preflight._check_fish_api_key_sync()
+    assert check.status == STATUS_OK
+    assert "free" in check.message
 
 
 # --- leftover ANTHROPIC_* ------------------------------------------------------

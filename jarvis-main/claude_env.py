@@ -48,11 +48,28 @@ SCRUBBED_ENV_KEYS = {"CLAUDECODE"}
 STREAM_LINE_LIMIT = 64 * 1024 * 1024  # 64 MiB per line
 
 
+# The one credential JARVIS hands a child on purpose. `claude setup-token`
+# mints a year-long OAuth token for the user's *subscription* (it cannot bill
+# an API key), which the CLI reads from CLAUDE_CODE_OAUTH_TOKEN. The ordinary
+# login's refresh token expires far sooner, and when it does every turn fails
+# with "OAuth session expired and could not be refreshed" -- the token is the
+# fix. It lives in .env under JARVIS's own name and is mapped across here, so
+# an inherited CLAUDE_CODE_* variable is still scrubbed like any other.
+OAUTH_TOKEN_SOURCE_KEY = "JARVIS_CLAUDE_OAUTH_TOKEN"
+OAUTH_TOKEN_CHILD_KEY = "CLAUDE_CODE_OAUTH_TOKEN"
+
+
 def child_env(base: dict[str, str] | None = None) -> dict[str, str]:
     """A copy of the environment with everything that would redirect or
     re-bill a Claude Code child removed. Everything else — PATH, HOME,
-    CLAUDE_CONFIG_DIR, the user's own variables — passes through untouched."""
+    CLAUDE_CONFIG_DIR, the user's own variables — passes through untouched,
+    and JARVIS's own subscription token (if set) becomes the child's login."""
     source = os.environ if base is None else base
-    return {k: v for k, v in source.items()
-            if not k.startswith(SCRUBBED_ENV_PREFIXES)
-            and k not in SCRUBBED_ENV_KEYS}
+    env = {k: v for k, v in source.items()
+           if not k.startswith(SCRUBBED_ENV_PREFIXES)
+           and k not in SCRUBBED_ENV_KEYS
+           and k != OAUTH_TOKEN_SOURCE_KEY}
+    token = (source.get(OAUTH_TOKEN_SOURCE_KEY) or "").strip()
+    if token:
+        env[OAUTH_TOKEN_CHILD_KEY] = token
+    return env

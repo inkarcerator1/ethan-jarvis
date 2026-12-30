@@ -9,13 +9,20 @@ facts (mic-in-Chrome-only, the per-port permission trap, subscription vs. API
 key, what an expired login sounds like, Accessibility) that were only learned
 by hitting them live, and this walkthrough assumes them.
 
-When a user clones this repo and starts Claude Code, help them:
+**One command does all of the below on a Mac: `./jarvis.sh`.** It installs or
+updates Claude Code (native build), Python 3.11+, Node 18+ and every
+dependency, makes the certs, mints a year-long subscription token with
+`claude setup-token` (the fix for "OAuth session expired"), starts both
+servers and opens Chrome. `./jarvis.sh --relogin` replaces the token. It
+costs nothing: no API key anywhere, and the voice is macOS `say`.
+
+The manual steps, for reference:
 1. Copy .env.example to .env
 2. Install Claude Code (`npm install -g @anthropic-ai/claude-code`, 2.1.224 or
    newer) and log in with `claude` — JARVIS's brain runs on your Claude
    subscription, not on an API key
-3. Get a Fish Audio API key from fish.audio (required — there is no fallback
-   voice)
+3. Voice: nothing to do. macOS `say` (voice "Daniel") is the free default;
+   Fish Audio is optional and paid (`JARVIS_TTS=fish` + `FISH_API_KEY`)
 4. Install Python dependencies: pip install -r requirements.txt
 5. Install the Playwright browser: python -m playwright install chromium
    (`read_page` / `look_at_page` need it)
@@ -42,7 +49,8 @@ this presents as "the UI is up but nothing works" rather than as an error.
 - **Communication**: WebSocket (JSON messages + binary audio)
 - **AI**: a long-lived Claude Code process (`brain.py`, Sonnet by default) on
   the user's subscription; no Anthropic API calls on the voice path
-- **TTS**: Fish Audio with JARVIS voice model
+- **TTS**: macOS `say` by default (free, offline); Fish Audio only when
+  `JARVIS_TTS=fish` and a key are both set
 - **System**: AppleScript for Terminal and Chrome integration
 - **Runs**: every Claude Code execution goes through one recorded pipeline —
   `run_store.py` (SQLite) + `run_executor.py`, surfaced at `/api/runs`,
@@ -88,7 +96,9 @@ arbitrary LLM and file content, so everything goes through
   forwards `tools/call` to `POST /internal/tool`
 - `speech.py` — Sentence splitting and the scheduler that owns every
   utterance JARVIS speaks
-- `tts.py` — Fish Audio synthesis, one request per sentence chunk
+- `tts.py` — Speech synthesis (macOS `say`, or Fish Audio by opt-in), one
+  request per sentence chunk
+- `jarvis.sh` — One-command setup, refresh and launch on a Mac
 - `frontend/src/orb.ts` — Three.js particle orb visualization
 - `frontend/src/voice.ts` — Web Speech API + audio playback
 - `frontend/src/main.ts` — Frontend state machine
@@ -160,7 +170,14 @@ JARVIS builds**. It is only this repository's own copies that are gone.
   never spawns it (every test sets this)
 - `JARVIS_MUTE_MIC_DURING_SPEECH` (optional, default false) — fallback if echo
   rejection is not enough with a given microphone
-- `FISH_API_KEY` (required) — Fish Audio TTS
+- `JARVIS_CLAUDE_OAUTH_TOKEN` (written by `jarvis.sh`) — a `claude
+  setup-token` subscription token. `claude_env.child_env()` passes it to every
+  Claude Code child as `CLAUDE_CODE_OAUTH_TOKEN`; an inherited
+  `CLAUDE_CODE_*` variable is still scrubbed
+- `JARVIS_TTS` (optional, default `local`) — `fish` to use Fish Audio instead
+  of the free macOS voice
+- `JARVIS_SAY_VOICE` / `JARVIS_SAY_RATE` (optional, default `Daniel` / `185`)
+- `FISH_API_KEY` (optional, paid) — Fish Audio TTS, only with `JARVIS_TTS=fish`
 - `FISH_VOICE_ID` (optional) — Voice model ID
 - `USER_NAME` (optional) — Your name for JARVIS to use
 - `JARVIS_DATA_DIR` (optional) — Where JARVIS writes everything: the SQLite

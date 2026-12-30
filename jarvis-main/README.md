@@ -45,6 +45,22 @@ invented.*
 
 ---
 
+## Quick start (Mac)
+
+```bash
+./jarvis.sh
+```
+
+That is the whole setup. It installs or updates Claude Code, Python, Node and
+everything else, asks you once to click **Authorize** in your browser, then
+opens JARVIS in Chrome. Run it again any time to refresh and restart. If he
+ever says his login has expired, run `./jarvis.sh --relogin`.
+
+Zero cost: no API key is used anywhere, and by default he speaks with
+macOS's own British voice instead of Fish Audio.
+
+---
+
 ## What it costs
 
 **No AI API usage, and none is possible.** JARVIS's brain is a Claude Code

@@ -13,6 +13,8 @@ interface StatusResponse {
   claude_code_installed: boolean;
   server_port: number;
   uptime_seconds: number;
+  /** "local" = macOS's free voice, "fish" = Fish Audio (paid), "none" = text only. */
+  voice_engine?: "local" | "fish" | "none";
   env_keys_set: {
     fish_audio: boolean;
     fish_voice_id: boolean;
@@ -23,6 +25,13 @@ interface StatusResponse {
 interface PreferencesResponse {
   user_name: string;
   honorific: string;
+}
+
+/** Setup is needed only when JARVIS has no voice at all: the free local
+ * voice needs no key, so a missing Fish key is not a reason to nag. */
+function needsVoiceSetup(status: StatusResponse): boolean {
+  if (status.voice_engine) return status.voice_engine === "none";
+  return !status.env_keys_set.fish_audio;
 }
 
 // ---------------------------------------------------------------------------
@@ -76,7 +85,7 @@ function buildPanelHTML(): string {
           <h3>API Keys</h3>
 
           <div class="settings-field">
-            <label>Fish Audio API Key</label>
+            <label>Fish Audio API Key (optional, paid; leave empty for the free Mac voice)</label>
             <div class="settings-input-row">
               <input type="password" id="input-fish-key" placeholder="Fish Audio key..." />
               <button class="settings-btn" id="btn-test-fish">Test</button>
@@ -189,7 +198,8 @@ async function loadStatus() {
     if (serverDetail) serverDetail.textContent = `port ${status.server_port} | up ${formatUptime(status.uptime_seconds)}`;
 
     // API key status dots
-    setDotStatus("status-fish", status.env_keys_set.fish_audio ? "green" : "red");
+    setDotStatus("status-fish", status.env_keys_set.fish_audio ? "green"
+      : status.voice_engine === "local" ? "off" : "red");
 
     // System info
     const portEl = document.getElementById("sysinfo-port");
@@ -364,7 +374,7 @@ export async function openSettings() {
   await loadPreferences();
 
   // Check for first-time setup
-  if (status && !status.env_keys_set.fish_audio) {
+  if (status && needsVoiceSetup(status)) {
     enterSetupMode();
   }
 }
@@ -388,7 +398,7 @@ export function isSettingsOpen(): boolean {
 export async function checkFirstTimeSetup(): Promise<boolean> {
   try {
     const status = await apiGet<StatusResponse>("/api/settings/status");
-    if (!status.env_keys_set.fish_audio) {
+    if (needsVoiceSetup(status)) {
       openSettings();
       return true;
     }

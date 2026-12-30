@@ -1010,3 +1010,21 @@ async def test_invalid_utf8_line_does_not_kill_the_reader(tmp_path, caplog):
         # this the child outlives the test, keeps pytest's captured stdout,
         # and the suite hangs instead of reporting the failure.
         await _bounded(b.stop(), 20, b, "brain.stop()")
+
+
+def test_jarvis_own_subscription_token_becomes_the_childs_login(monkeypatch):
+    """`claude setup-token`'s year-long token is how an expired login is
+    avoided; it is passed under the CLI's name, and only from JARVIS's own key."""
+    import brain
+    monkeypatch.setenv("JARVIS_CLAUDE_OAUTH_TOKEN", " sk-ant-oat01-abc ")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "an-inherited-one")
+    env = brain.Brain.child_env()
+    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "sk-ant-oat01-abc"
+    assert "JARVIS_CLAUDE_OAUTH_TOKEN" not in env
+
+
+def test_no_token_means_no_oauth_variable_at_all(monkeypatch):
+    import brain
+    monkeypatch.delenv("JARVIS_CLAUDE_OAUTH_TOKEN", raising=False)
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "an-inherited-one")
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in brain.Brain.child_env()

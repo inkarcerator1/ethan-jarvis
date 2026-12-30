@@ -22,6 +22,9 @@ data/.jarvis_output.txt
 # Certificates
 *.pem
 
+# jarvis.sh logs
+.jarvis-logs/
+
 # Build
 dist/
 .vite/
