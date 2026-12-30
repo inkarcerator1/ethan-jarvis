@@ -131,7 +131,9 @@ if [ "$RELOGIN" = 1 ] || ! token_works "$TOKEN"; then
   note "Click Authorize there; this window picks the token up by itself."
   cap="$(mktemp)"
   script -q "$cap" claude setup-token || true
-  TOKEN="$(LC_ALL=C sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g' "$cap" | tr -d '\r\n ' |
+  # Line by line: the token is printed on its own line, and joining lines
+  # would glue it to the words after it ("Store this token...").
+  TOKEN="$(LC_ALL=C sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g' "$cap" | tr -d '\r' |
            grep -oE 'sk-ant-oat01-[A-Za-z0-9_-]{20,}' | tail -1 || true)"
   rm -f "$cap"
   if ! token_works "$TOKEN"; then
