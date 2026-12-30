@@ -19,6 +19,8 @@ mkdir -p "$LOGS"
 say_step() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 note()     { printf '    %s\n' "$*"; }
 die()      { printf '\n\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
+# Never stop silently: name the line that failed, and how to resume.
+trap 'printf "\n\033[1;31mxx Stopped at line %s: %s\033[0m\n    Run ./jarvis.sh again to carry on from here.\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 RELOGIN=0
 for arg in "$@"; do
@@ -42,10 +44,12 @@ else
   case "$real" in
     *"/.local/share/claude/"*) claude update || note "update check failed; carrying on with $(claude --version)" ;;
     *) note "Found a non-native install ($real); switching to the native build."
-       claude install latest ;;
+       claude install latest || note "native install reported a problem; carrying on" ;;
   esac
 fi
 hash -r
+# The native build lives in ~/.local/bin, ahead of any Homebrew copy.
+export PATH="$HOME/.local/bin:$PATH"
 command -v claude >/dev/null 2>&1 || die "claude is not on PATH after installing. Open a new Terminal and run ./jarvis.sh again."
 note "$(claude --version)"
 
