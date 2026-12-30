@@ -56,6 +56,13 @@ everything else, asks you once to click **Authorize** in your browser, then
 opens JARVIS in Chrome. Run it again any time to refresh and restart. If he
 ever says his login has expired, run `./jarvis.sh --relogin`.
 
+The main page is a HUD: the orb in the middle, every project you work on
+wired to it (red when a session needs you, data flowing while a build runs),
+your sessions, usage and runs on either side, and the conversation along the
+bottom with a box to type when you'd rather not speak. Click a project for its
+sessions, latest run and build progress. Open `/?demo` to see it with sample
+data.
+
 Zero cost: no API key is used anywhere, and by default he speaks with
 macOS's own British voice instead of Fish Audio.
 

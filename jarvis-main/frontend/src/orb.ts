@@ -21,7 +21,13 @@ export interface Orb {
   destroy(): void;
 }
 
-export function createOrb(canvas: HTMLCanvasElement): Orb {
+export interface OrbOptions {
+  /** Camera distance. 80 fills the screen; the HUD pulls back so the
+   * project ring has room around the orb. */
+  distance?: number;
+}
+
+export function createOrb(canvas: HTMLCanvasElement, opts: OrbOptions = {}): Orb {
   let destroyed = false;
   const N = 2000;
 
@@ -32,7 +38,7 @@ export function createOrb(canvas: HTMLCanvasElement): Orb {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
-  camera.position.z = 80;
+  camera.position.z = opts.distance ?? 80;
 
   // ── Particles ──
   const geo = new THREE.BufferGeometry();

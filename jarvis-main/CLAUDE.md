@@ -99,6 +99,11 @@ arbitrary LLM and file content, so everything goes through
 - `tts.py` — Speech synthesis (macOS `say`, or Fish Audio by opt-in), one
   request per sentence chunk
 - `jarvis.sh` — One-command setup, refresh and launch on a Mac
+- `frontend/src/hud.ts` — The HUD on the main page: every project as a node on
+  an orbit around the orb (red/pulsing when a session needs you, data flowing
+  while work runs), sessions, subscription gauges, runs, the conversation and
+  a typed-input box. Polls the same `/api/*` routes as the dashboard.
+  `/?demo` shows it with the fictional data in `hud-demo.ts`
 - `frontend/src/orb.ts` — Three.js particle orb visualization
 - `frontend/src/voice.ts` — Web Speech API + audio playback
 - `frontend/src/main.ts` — Frontend state machine

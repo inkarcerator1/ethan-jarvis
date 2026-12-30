@@ -9,6 +9,7 @@ import { createOrb, type OrbState } from "./orb";
 import { createVoiceInput, createAudioPlayer, createMicMonitor } from "./voice";
 import { createSocket } from "./ws";
 import { openSettings, checkFirstTimeSetup } from "./settings";
+import { createHud } from "./hud";
 import "./style.css";
 
 // ---------------------------------------------------------------------------
@@ -46,11 +47,19 @@ function updateStatus(state: State) {
 // ---------------------------------------------------------------------------
 
 const canvas = document.getElementById("orb-canvas") as HTMLCanvasElement;
-const orb = createOrb(canvas);
+// Pulled back so the project ring fits around it; further on a tall, narrow
+// screen so the orb stays within the width (hud.ts assumes the same sizing).
+const orb = createOrb(canvas, { distance: Math.max(150, (108 * window.innerHeight) / window.innerWidth) });
 
 const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
 const WS_URL = `${wsProto}//${window.location.host}/ws/voice`;
 const socket = createSocket(WS_URL);
+
+// The HUD: projects around the orb, sessions, usage, runs and the talk.
+// Typed lines go to the brain exactly as a spoken final transcript would.
+const hud = createHud({
+  send: (text) => socket.send({ type: "transcript", text, isFinal: true }),
+});
 
 const audioPlayer = createAudioPlayer();
 orb.setAnalyser(audioPlayer.getAnalyser());
@@ -63,6 +72,7 @@ function transition(newState: State) {
   const btn = document.getElementById("hush");
   if (btn) (btn as HTMLButtonElement).hidden = newState !== "speaking";
   orb.setState(newState as OrbState);
+  hud.setState(newState);
   updateStatus(newState);
 
   if (isMuted) return;
@@ -81,6 +91,7 @@ const voiceInput = createVoiceInput(
   (text: string) => {
     // The server decides whether this is echo, a barge-in, or a new turn.
     micMonitor.sawSpeech();
+    hud.addUser(text);
     socket.send({ type: "transcript", text, isFinal: true });
   },
   (text: string) => {
@@ -174,7 +185,10 @@ socket.onMessage((msg) => {
       if (currentState !== "speaking") transition("speaking");
       audioPlayer.enqueue(data, Number(msg.utt), Number(msg.idx));
     }
-    if (msg.text) console.log("[JARVIS]", msg.text);
+    if (msg.text) {
+      console.log("[JARVIS]", msg.text);
+      hud.addJarvis(String(msg.text), Number(msg.utt));
+    }
   } else if (type === "stop") {
     audioPlayer.stop();
     transition(isMuted ? "idle" : "listening");
@@ -190,6 +204,7 @@ socket.onMessage((msg) => {
     // A chunk TTS could not voice: show it instead of losing it
     console.log("[JARVIS]", msg.text);
     statusEl.textContent = String(msg.text);
+    hud.addJarvis(String(msg.text), msg.utt === undefined ? undefined : Number(msg.utt));
   } else if (type === "notice") {
     // Shown, never spoken. The server sends one when it is about to be busy
     // for a few seconds (a context rotation), and an empty string to clear it.
